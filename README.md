@@ -23,9 +23,12 @@ The .env file is ignored by Git. It holds the address and login of each app. The
 
 ```bash
 npx playwright test                                       # everything
+APP=todomvc npx playwright test                           # one app: saucedemo, booker or todomvc
+APP=saucedemo,booker npx playwright test                  # several apps
 npx playwright test --project=todomvc-ui                  # one project: saucedemo-ui, booker-api or todomvc-ui
 npx playwright test --project="*-ui"                      # all browser tests (use "*-api" for all API tests)
 npx playwright test --grep @smoke                         # by tag (use @regression for the rest)
+APP=booker npx playwright test --grep @smoke              # app and tag together
 npx playwright test tests/saucedemo/problemuser.spec.ts   # by role, see below
 npx playwright test tests/saucedemo/checkout.spec.ts      # one file
 npx playwright test --project=saucedemo-ui --headed --workers=1   # watch a browser run, add SLOW_MO=500 to .env to slow it down
@@ -34,6 +37,8 @@ npx playwright test --list                                # show what would run,
 npx playwright show-report                                # open the HTML report
 npx tsc --noEmit && npx eslint . && npx prettier --check .   # code checks: types, lint, format
 ```
+
+To set APP on Windows, use $env:APP="todomvc"; npx playwright test in PowerShell, set APP=todomvc&& npx playwright test in cmd, or put APP=todomvc in .env.
 
 Project names are the app name plus its kind: saucedemo-ui, todomvc-ui and booker-api.
 
