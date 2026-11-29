@@ -1,0 +1,11 @@
+node_modules/
+.env
+.auth/
+playwright-report/
+test-results/
+*.zip
+.DS_Store
+
+# Failure screenshots: the folder is kept (via .gitkeep), its contents are not.
+screenshot/*
+!screenshot/.gitkeep

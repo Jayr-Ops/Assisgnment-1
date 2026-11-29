@@ -1,0 +1,177 @@
+name: CI
+
+# Pull requests run only the @smoke tests, so feedback is fast.
+# A nightly schedule runs everything (@smoke and @regression).
+# "Run workflow" in the Actions tab runs any suite or app on demand.
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # 20:30 UTC every day (02:00 in India). Scheduled runs use the default branch.
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which tests to run
+        type: choice
+        options: [smoke, regression, all]
+        default: smoke
+      app:
+        description: Which app to run
+        type: choice
+        options: [all, saucedemo, booker, todomvc]
+        default: all
+      reliability:
+        description: 'Reliability run: every test 5 times, 4 workers, no retries (ignores the suite choice)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. Nightly and manual runs are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Settings come from the repository: Settings > Secrets and variables > Actions.
+# Addresses are variables (the defaults below are the public demo sites), logins are secrets.
+env:
+  SAUCEDEMO_BASE_URL: ${{ vars.SAUCEDEMO_BASE_URL || 'https://www.saucedemo.com' }}
+  SAUCEDEMO_PASSWORD: ${{ secrets.SAUCEDEMO_PASSWORD }}
+  BOOKER_BASE_URL: ${{ vars.BOOKER_BASE_URL || 'https://restful-booker.herokuapp.com' }}
+  BOOKER_USERNAME: ${{ secrets.BOOKER_USERNAME }}
+  BOOKER_PASSWORD: ${{ secrets.BOOKER_PASSWORD }}
+  TODOMVC_BASE_URL: ${{ vars.TODOMVC_BASE_URL || 'https://demo.playwright.dev/todomvc' }}
+
+jobs:
+  quality:
+    name: Typecheck, lint, format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm # caches ~/.npm, keyed by package-lock.json
+
+      - run: npm ci
+
+      - run: npm run check
+
+  test:
+    name: Playwright tests
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Decide which tests to run from what started the workflow.
+      - name: Choose tests
+        id: choose
+        env:
+          EVENT: ${{ github.event_name }}
+          SUITE: ${{ inputs.suite }}
+          APP_INPUT: ${{ inputs.app }}
+          RELIABILITY: ${{ inputs.reliability }}
+        run: |
+          case "$EVENT" in
+            pull_request) grep='@smoke' ;;
+            schedule) grep='' ;;
+            *)
+              case "$SUITE" in
+                smoke) grep='@smoke' ;;
+                regression) grep='@regression' ;;
+                *) grep='' ;;
+              esac
+              ;;
+          esac
+          app=''
+          if [ "$EVENT" = workflow_dispatch ] && [ "$APP_INPUT" != all ]; then
+            app="$APP_INPUT"
+          fi
+          # The reliability challenge: run everything 5 times at once. Retries are off, so a flaky
+          # test shows up as a failure instead of being hidden by a retry.
+          extra=''
+          if [ "$EVENT" = workflow_dispatch ] && [ "$RELIABILITY" = true ]; then
+            grep=''
+            extra='--repeat-each=5 --workers=4 --retries=0'
+          fi
+          echo "grep=$grep" >> "$GITHUB_OUTPUT"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "extra=$extra" >> "$GITHUB_OUTPUT"
+
+      # Browsers are cached by lockfile, so a new Playwright version fetches a fresh copy.
+      - name: Cache Playwright browsers
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install browser and system packages
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install system packages only (browser restored from cache)
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # CI=true is set by GitHub, so the config uses 2 retries, 2 workers and the github + html reporters.
+      # An empty APP runs every app, and an empty GREP runs every tag.
+      - name: Run tests
+        env:
+          APP: ${{ steps.choose.outputs.app }}
+          GREP: ${{ steps.choose.outputs.grep }}
+          EXTRA_ARGS: ${{ steps.choose.outputs.extra }}
+        # EXTRA_ARGS is deliberately unquoted so that it splits into separate options.
+        run: npx playwright test ${GREP:+--grep "$GREP"} $EXTRA_ARGS
+
+      - name: Summarise the run
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+          APP: ${{ steps.choose.outputs.app }}
+          GREP: ${{ steps.choose.outputs.grep }}
+          EXTRA_ARGS: ${{ steps.choose.outputs.extra }}
+        run: |
+          {
+            echo '### Playwright run'
+            echo "- Started by: $EVENT"
+            echo "- Tests: ${GREP:-all tags}"
+            echo "- Apps: ${APP:-all}"
+            echo "- Extra options: ${EXTRA_ARGS:-none}"
+            echo '- Report: download the **playwright-report** artifact below, unzip it and run `npx playwright show-report <folder>`.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The HTML report is kept for every run, passed or failed.
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ github.run_number }}-${{ github.run_attempt }}
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Raw traces and screenshots are kept only when something failed.
+      - name: Upload failure evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-evidence-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            screenshot/
+          retention-days: 14
+          if-no-files-found: ignore

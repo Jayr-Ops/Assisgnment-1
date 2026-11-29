@@ -1,0 +1,6 @@
+{
+  "Invalid_Credentials": {
+    "Username": "standard_user",
+    "Password": "definitely_not_the_password"
+  }
+}

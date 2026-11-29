@@ -1,0 +1,46 @@
+{
+  "name": "saucedemo-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright + TypeScript framework: Sauce Demo and TodoMVC UI tests, Restful-Booker API tests",
+  "directories": {
+    "test": "tests"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --project=\"*-ui\"",
+    "test:api": "playwright test --project=\"*-api\"",
+    "test:saucedemo": "playwright test --project=saucedemo-ui",
+    "test:booker": "playwright test --project=booker-api",
+    "test:todomvc": "playwright test --project=todomvc-ui",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:regression": "playwright test --grep @regression",
+    "test:headed": "playwright test --headed",
+    "test:watch": "playwright test --project=saucedemo-ui --headed --workers=1",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "dotenv": "^18.0.10",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-playwright": "^2.12.2",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "zod": "^4.6.7"
+  }
+}
