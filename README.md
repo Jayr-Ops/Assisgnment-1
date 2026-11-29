@@ -49,7 +49,7 @@ On CI the config uses 2 retries and 2 workers. npm packages are cached by setup-
 
 Before the first run, add three repository secrets under Settings, Secrets and variables, Actions: SAUCEDEMO_PASSWORD, BOOKER_USERNAME and BOOKER_PASSWORD. The values are in .env.example. The addresses are optional repository variables (SAUCEDEMO_BASE_URL, BOOKER_BASE_URL, TODOMVC_BASE_URL) and default to the public demo sites. Pull requests from forks do not get secrets, so run those from a branch in the same repository.
 
-Evidence of a green run: 
+Evidence of a green run:
 
 ## Layout
 
