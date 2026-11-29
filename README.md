@@ -50,6 +50,9 @@ On CI the config uses 2 retries and 2 workers. npm packages are cached by setup-
 Before the first run, add three repository secrets under Settings, Secrets and variables, Actions: SAUCEDEMO_PASSWORD, BOOKER_USERNAME and BOOKER_PASSWORD. The values are in .env.example. The addresses are optional repository variables (SAUCEDEMO_BASE_URL, BOOKER_BASE_URL, TODOMVC_BASE_URL) and default to the public demo sites. Pull requests from forks do not get secrets, so run those from a branch in the same repository.
 
 Evidence of a green run:
+[run #1](https://github.com/Jayr-Ops/Assisgnment-1/actions/runs/46268158882/job/141362823282)
+
+![Green CI run](docs/ci-green-run.png)
 
 ## Layout
 
@@ -68,7 +71,7 @@ tests/
   triage/      the corrected spec from the flaky test review, part of saucedemo-ui
   booker/      API specs (*.api.spec.ts)
   todomvc/     TodoMVC specs
-docs/          TRIAGE.md, RELIABILITY.md AI_USAGE.md
+docs/          TRIAGE.md, RELIABILITY.md, AI_USAGE.md, ci-green-run.png
 ```
 
 ## Design decisions
